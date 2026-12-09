@@ -70,7 +70,7 @@
 
   <div class="card empty" id="empty">
     <h2>Дані турніру ще не завантажено</h2>
-    <p class="muted" style="margin-bottom:16px">Запустіть <code>python cli.py -f шлях_до_файлу --ui</code або оберіть CSV-файл вручну.</p>
+    <p class="muted" style="margin-bottom:16px">Запустіть <code>python cli.py -f шлях_до_файлу --ui</code> або оберіть CSV-файл вручну.</p>
     <label class="btn primary" for="csvInput">📂 Завантажити CSV-файл</label>
   </div>
 
@@ -87,8 +87,7 @@
 
       <div>
         <div class="muted">Коефіцієнт d: <strong id="dLbl" style="color:var(--text)">0.85</strong></div>
-        <!-- CLI приймає будь-яке d строго між 0 і 1, тому повзунок теж широкий -->
-        <input type="range" id="dSlider" min="0.01" max="0.99" step="0.01" value="0.85">
+        <input type="range" id="dSlider" min="0.50" max="0.95" step="0.05" value="0.85">
       </div>
 
       <select id="topSel">
@@ -133,8 +132,6 @@ const NS = "http://www.w3.org/2000/svg";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let matches = [], snaps = [], dayEnds = [], timer = null, viewMode = "bubble";
 
-// ---------- CSV ----------
-
 function splitRow(line, sep) {
   const re = new RegExp(`\\s*(?:"([^"]*(?:""[^"]*)*)"|([^${sep}"]*))\\s*(?:${sep}|$)`, "g");
   const out = [];
@@ -147,27 +144,6 @@ function splitRow(line, sep) {
   return out;
 }
 
-// '4–3', '4-3', '1–1 (a.e.t.)' -> [4, 3] (як parse_score у parser.py)
-function parseScore(text) {
-  const m = String(text).match(/(\d+)\s*[–—-]\s*(\d+)/);
-  return m ? [+m[1], +m[2]] : null;
-}
-
-// Дати: ISO, д.мм.рррр, сезон '1955–56' / '1998/99' (кінець сезону), просто рік.
-function parseDateStr(dateStr) {
-  let m = dateStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
-  m = dateStr.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
-  if (m) {
-    const y = +m[3] < 100 ? +m[3] + 2000 : +m[3];
-    return Date.UTC(y, +m[2] - 1, +m[1]); // день перший (dayfirst), як у parser.py
-  }
-  m = dateStr.match(/^(\d{4})\s*[–—\/-]\s*(\d{2,4})$/);
-  if (m) return Date.UTC(+m[1] + 1, 4, 31); // сезон -> 31 травня наступного року
-  if (/^\d{4}$/.test(dateStr)) return Date.UTC(+dateStr, 0, 1);
-  return 0;
-}
-
 function parseCSV(text) {
   const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(l => l.trim());
   if (lines.length < 2) throw new Error("Файл порожній або не містить матчів");
@@ -176,44 +152,32 @@ function parseCSV(text) {
   const head = splitRow(lines[0], sep).map(h => h.toLowerCase());
   const col = names => head.findIndex(h => names.includes(h));
 
-  // football-data / generic / intl-results
+  const iWin = col(["winner"]), iLos = col(["loser"]);
   const iT1 = col(["hometeam", "team1", "home_team"]);
   const iT2 = col(["awayteam", "team2", "away_team"]);
   const iS1 = col(["fthg", "score1", "home_score"]);
   const iS2 = col(["ftag", "score2", "away_score"]);
-  // ucl-finals: Winners / Runners-up / Season / Score ("4–3")
-  const iWin = col(["winners", "winner"]);
-  const iLos = col(["runners-up", "runner-up", "losers", "loser"]);
-  const iSc = col(["score"]);
   const iDt = col(["date", "season"]);
 
-  let iTm1, iTm2;
-  if (iT1 >= 0 && iT2 >= 0) { iTm1 = iT1; iTm2 = iT2; }
-  else if (iWin >= 0 && iLos >= 0) { iTm1 = iWin; iTm2 = iLos; }
-  else throw new Error("Не знайдено колонок із назвами команд (HomeTeam/AwayTeam або Winners/Runners-up)");
-
-  const hasScores = iS1 >= 0 && iS2 >= 0;
-  const hasScoreCol = !hasScores && iSc >= 0;
-  if (!hasScores && !hasScoreCol) {
-    throw new Error("Не знайдено колонок із рахунками (FTHG/FTAG, score1/score2 або Score)");
+  const isWinnerFormat = iWin >= 0 && iLos >= 0 && (iS1 < 0 || iS2 < 0);
+  if (!isWinnerFormat && (iT1 < 0 || iT2 < 0 || iS1 < 0 || iS2 < 0)) {
+    throw new Error("Не знайдено потрібні колонки (HomeTeam/AwayTeam/FTHG/FTAG або winner/loser)");
   }
 
   const parsed = lines.slice(1).map((line, idx) => {
     const c = splitRow(line, sep);
     const dateStr = iDt >= 0 && c[iDt] ? c[iDt] : `#${idx + 1}`;
-    let score1, score2;
-    if (hasScores) {
-      score1 = Number(c[iS1]); score2 = Number(c[iS2]);
-    } else if (hasScoreCol) {
-      const p = parseScore(c[iSc]);
-      if (!p) return null;
-      [score1, score2] = p;
-    } else {
-      score1 = 1; score2 = 0; // формат winner/loser без рахунку
+    const m = dateStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || dateStr.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
+    let dateMs = 0;
+    if (m) {
+      const y = m[1].length === 4 ? +m[1] : (+m[3] < 100 ? +m[3] + 2000 : +m[3]);
+      dateMs = m[1].length === 4 ? Date.UTC(y, +m[2] - 1, +m[3]) : Date.UTC(y, +m[2] - 1, +m[1]);
     }
-    return { team1: c[iTm1], team2: c[iTm2], score1, score2, dateStr, dateMs: parseDateStr(dateStr), order: idx };
+    return isWinnerFormat
+      ? { team1: c[iWin], team2: c[iLos], score1: 1, score2: 0, dateStr, dateMs, order: idx }
+      : { team1: c[iT1], team2: c[iT2], score1: Number(c[iS1]), score2: Number(c[iS2]), dateStr, dateMs, order: idx };
   }).filter(m =>
-    m && m.team1 && m.team2 && m.team1 !== m.team2 &&
+    m.team1 && m.team2 && m.team1 !== m.team2 &&
     Number.isFinite(m.score1) && Number.isFinite(m.score2) &&
     m.score1 >= 0 && m.score2 >= 0
   ).sort((a, b) => (a.dateMs - b.dateMs) || (a.order - b.order));
@@ -222,99 +186,13 @@ function parseCSV(text) {
   return parsed;
 }
 
-// ---------- Розрахунок історії ----------
-
-function ranksOf(r, C) {
-  const n = r.length;
-  const orderPR = [...Array(n).keys()].sort((a, b) => r[b] - r[a]);
-  const orderCl = [...Array(n).keys()].sort((a, b) => C[b] - C[a] || r[b] - r[a]);
-  const rankPR = new Int32Array(n), rankCl = new Int32Array(n);
-  orderPR.forEach((t, pos) => rankPR[t] = pos + 1);
-  orderCl.forEach((t, pos) => rankCl[t] = pos + 1);
-  return { orderPR, rankPR, rankCl };
-}
-
 function calcHistory(list, rawD) {
   const d = Math.min(0.99, Math.max(0.01, rawD));
   const teams = [...new Set(list.flatMap(m => [m.team1, m.team2]))].sort();
   const n = teams.length;
   const idx = Object.fromEntries(teams.map((t, i) => [t, i]));
 
-  // Швидкий шлях: усі матчі з датами.
-  // Вага ребра = diff * 0.5^((latest_k - date_i)/365) = A(k) * B(i), тому базову
-  // матрицю W будуємо ОДНУ РАЗ (з вагами B(i)), а для кожного знімка достатньо
-  // скаляра A(k). У PageRank відношення w/L[L] від A не залежить, тому ітерації
-  // йдуть по базових вагах. Плюс warm-start: r беремо з попереднього знімка.
-  if (list.every(m => m.dateMs > 0)) {
-    const DAYMS = 86400000, HL = 365 * DAYMS;
-    const R = list[list.length - 1].dateMs; // еталонна дата — останній матч
-    const Wb = new Float64Array(n * n);
-    const Pb = new Float64Array(n), Lb = new Float64Array(n);
-
-    for (const m of list) {
-      const u = idx[m.team1], v = idx[m.team2];
-      const b = Math.pow(2, (R - m.dateMs) / HL);
-      if (m.score1 > m.score2) {
-        const w = (m.score1 - m.score2) * b;
-        Wb[v * n + u] += w; Pb[u] += w; Lb[v] += w;
-      } else if (m.score2 > m.score1) {
-        const w = (m.score2 - m.score1) * b;
-        Wb[u * n + v] += w; Pb[v] += w; Lb[u] += w;
-      } else {
-        const w = 0.5 * b;
-        Wb[u * n + v] += w; Wb[v * n + u] += w;
-        Pb[u] += w; Pb[v] += w; Lb[u] += w; Lb[v] += w;
-      }
-    }
-    let sumPb = 0;
-    for (let i = 0; i < n; i++) sumPb += Pb[i];
-
-    const snapsOut = [];
-    const C = new Int32Array(n); // класична таблиця накопичується інкрементально
-    let rPrev = null;
-
-    for (let k = 0; k < list.length; k++) {
-      const m = list[k];
-      if (m.score1 > m.score2) { C[idx[m.team1]]++; C[idx[m.team2]]--; }
-      else if (m.score2 > m.score1) { C[idx[m.team2]]++; C[idx[m.team1]]--; }
-
-      const A = Math.pow(2, (m.dateMs - R) / HL); // <= 1
-      const denom = A * sumPb + n;
-      const s = new Float64Array(n);
-      for (let i = 0; i < n; i++) s[i] = (A * Pb[i] + 1) / denom;
-
-      let r = rPrev ? Float64Array.from(rPrev) : Float64Array.from(s);
-      for (let iter = 0; iter < 500; iter++) {
-        let dangling = 0;
-        for (let i = 0; i < n; i++) if (!Lb[i]) dangling += r[i];
-        const base = (1 - d) + d * dangling;
-        const next = new Float64Array(n);
-        for (let i = 0; i < n; i++) next[i] = base * s[i];
-        for (let u = 0; u < n; u++) {
-          if (!Lb[u]) continue;
-          const share = (d * r[u]) / Lb[u];
-          const off = u * n;
-          for (let v = 0; v < n; v++) {
-            const w = Wb[off + v];
-            if (w) next[v] += share * w;
-          }
-        }
-        let diff = 0;
-        for (let i = 0; i < n; i++) diff += Math.abs(next[i] - r[i]);
-        r = next;
-        if (diff < 1e-12) break;
-      }
-      rPrev = r;
-
-      const { orderPR, rankPR, rankCl } = ranksOf(r, C);
-      snapsOut.push({ teams, n, W: Wb, wScale: A, r, C: Int32Array.from(C), orderPR, rankPR, rankCl, last: m });
-    }
-    return snapsOut;
-  }
-
-  // Fallback для матчів без дат: повний перебудовчий шлях (як раніше).
-  const out = [];
-  for (let k = 0; k < list.length; k++) {
+  return list.map((_, k) => {
     const latestMs = list[k].dateMs;
     const W = new Float64Array(n * n);
     const P = new Float64Array(n), L = new Float64Array(n), C = new Int32Array(n);
@@ -322,7 +200,7 @@ function calcHistory(list, rawD) {
 
     for (let i = 0; i <= k; i++) {
       const m = list[i], u = idx[m.team1], v = idx[m.team2];
-      const days = latestMs && m.dateMs ? Math.max(0, (latestMs - m.dateMs) / DAYMS_SAFE()) : 0;
+      const days = latestMs && m.dateMs ? Math.max(0, (latestMs - m.dateMs) / 86400000) : 0;
       const tw = Math.pow(0.5, days / 365);
       if (m.score1 > m.score2) { edge(v, u, (m.score1 - m.score2) * tw); C[u]++; C[v]--; }
       else if (m.score2 > m.score1) { edge(u, v, (m.score2 - m.score1) * tw); C[v]++; C[u]--; }
@@ -352,29 +230,14 @@ function calcHistory(list, rawD) {
       if (diff < 1e-12) break;
     }
 
-    const { orderPR, rankPR, rankCl } = ranksOf(r, C);
-    out.push({ teams, n, W, wScale: 1, r, C, orderPR, rankPR, rankCl, last: list[k] });
-  }
-  return out;
+    const orderPR = [...Array(n).keys()].sort((a, b) => r[b] - r[a]);
+    const orderCl = [...Array(n).keys()].sort((a, b) => C[b] - C[a] || r[b] - r[a]);
+    const rankPR = new Int32Array(n), rankCl = new Int32Array(n);
+    orderPR.forEach((t, pos) => rankPR[t] = pos + 1);
+    orderCl.forEach((t, pos) => rankCl[t] = pos + 1);
+    return { teams, n, W, r, C, orderPR, rankPR, rankCl, last: list[k] };
+  });
 }
-
-function DAYMS_SAFE() { return 86400000; }
-
-// τ Кендала між PageRank і класикою (як kendall_tau у test_generator.py)
-function kendallTau(snap) {
-  const n = snap.n;
-  if (n < 2 || n > 300) return null; // для завеликих списків — пропускаємо
-  let c = 0, d = 0;
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) {
-      const p = (snap.r[i] - snap.r[j]) * (snap.C[i] - snap.C[j]);
-      if (p > 0) c++; else if (p < 0) d++;
-    }
-  }
-  return (c - d) / (n * (n - 1) / 2);
-}
-
-// ---------- Малювання ----------
 
 function addEl(tag, attrs, parent) {
   const el = document.createElementNS(NS, tag);
@@ -412,22 +275,6 @@ function bindTip(el, snap, t) {
   el.onmouseleave = clearHover;
 }
 
-// Межі осі X кешуються: не переобчислюємо по всіх знімках на кожен кадр
-let axisCache = null;
-function xAxis(topN) {
-  const key = `${topN}|${$("dSlider").value}|${snaps.length}`;
-  if (axisCache && axisCache.key === key) return axisCache;
-  let minX = Infinity, maxX = -Infinity;
-  snaps.forEach(s => s.orderPR.slice(0, Math.min(s.n, topN)).forEach(t => {
-    if (s.C[t] < minX) minX = s.C[t];
-    if (s.C[t] > maxX) maxX = s.C[t];
-  }));
-  if (!Number.isFinite(minX)) { minX = -1; maxX = 1; }
-  const padX = Math.max(1, Math.ceil(Math.max(2, maxX - minX) * 0.1));
-  axisCache = { key, minX: minX - padX, maxX: maxX + padX };
-  return axisCache;
-}
-
 function draw() {
   clearHover();
   const idx = +$("slider").value - 1;
@@ -440,9 +287,6 @@ function draw() {
   $("nextBtn").disabled = idx >= snaps.length - 1;
   $("playBtn").disabled = snaps.length <= 1;
 
-  const tau = kendallTau(snap);
-  const tauStr = tau === null ? "—" : tau.toFixed(2);
-
   const svg = $("chart");
   svg.innerHTML = "";
   svg.onmouseleave = clearHover;
@@ -450,10 +294,16 @@ function draw() {
   if (viewMode === "bubble") {
     $("legend").innerHTML = `
       <span><i class="dot" style="background:#f59e0b"></i>Топ-3 PageRank</span>
-      <span><i class="dot" style="background:#38bdf8"></i>У Топ-N</span>
-      <span>τ(PageRank ↔ Класика): <b style="color:var(--text)">${tauStr}</b></span>`;
+      <span><i class="dot" style="background:#38bdf8"></i>У Топ-N</span>`;
 
-    const { minX, maxX } = xAxis(topN);
+    let minX = Infinity, maxX = -Infinity;
+    snaps.forEach(s => s.orderPR.slice(0, Math.min(n, topN)).forEach(t => {
+      if (s.C[t] < minX) minX = s.C[t];
+      if (s.C[t] > maxX) maxX = s.C[t];
+    }));
+    if (!Number.isFinite(minX)) { minX = -1; maxX = 1; }
+    const padX = Math.max(1, Math.ceil(Math.max(2, maxX - minX) * 0.1));
+    minX -= padX; maxX += padX;
 
     const vals = visible.map(t => snap.r[t]);
     const minPR = vals.length ? Math.min(...vals) : 0;
@@ -495,8 +345,7 @@ function draw() {
       <span><i class="dot" style="background:#f59e0b"></i>Топ-3</span>
       <span style="color:#10b981">━ перемоги</span>
       <span style="color:#38bdf8">━ нічия</span>
-      <span style="color:#ef4444">━ поразки</span>
-      <span>τ: <b style="color:var(--text)">${tauStr}</b></span>`;
+      <span style="color:#ef4444">━ поразки</span>`;
 
     const showTeams = snap.orderPR.slice(0, Math.min(n, Math.min(topN, 24)));
     const kCount = showTeams.length;
@@ -511,14 +360,13 @@ function draw() {
       }
     });
 
-    // ваги зберігаються базовими (спільними для всіх знімків), тому множимо на wScale
     const edgeEls = [];
     for (let i = 0; i < kCount; i++) {
       const u = showTeams[i];
       for (let j = i + 1; j < kCount; j++) {
         const v = showTeams[j];
-        const wUV = snap.W[u * n + v] * snap.wScale;
-        const wVU = snap.W[v * n + u] * snap.wScale;
+        const wUV = snap.W[u * n + v];
+        const wVU = snap.W[v * n + u];
         if (!wUV && !wVU) continue;
         const line = addEl("line", {
           x1: pos[u].x, y1: pos[u].y, x2: pos[v].x, y2: pos[v].y,
@@ -588,31 +436,14 @@ function draw() {
   }).join("");
 }
 
-// ---------- Керування ----------
-
 function stop() { clearInterval(timer); timer = null; $("playBtn").textContent = "▶ Грати"; }
-
-let dDebounce = null;
 
 function rebuild() {
   if (!matches.length) return;
   $("dLbl").textContent = (+$("dSlider").value).toFixed(2);
-  const heavy = matches.length > 1200;
-  const compute = () => {
-    try {
-      snaps = calcHistory(matches, +$("dSlider").value);
-      dayEnds = snaps.map((s, i) => (i === snaps.length - 1 || snaps[i + 1].last.dateStr !== s.last.dateStr) ? i : -1).filter(i => i >= 0);
-      draw();
-    } catch (err) {
-      alert("Помилка обчислень: " + err.message);
-    }
-  };
-  if (heavy) {
-    $("stepLbl").innerHTML = "⏳ Обчислення рейтингу…";
-    setTimeout(compute, 30); // даємо браузеру перемалювати інтерфейс
-  } else {
-    compute();
-  }
+  snaps = calcHistory(matches, +$("dSlider").value);
+  dayEnds = snaps.map((s, i) => (i === snaps.length - 1 || snaps[i + 1].last.dateStr !== s.last.dateStr) ? i : -1).filter(i => i >= 0);
+  draw();
 }
 
 function loadData(list, name) {
@@ -653,12 +484,7 @@ $("playBtn").onclick = () => {
 $("prevBtn").onclick = () => stepDay(-1);
 $("nextBtn").onclick = () => stepDay(1);
 $("slider").oninput = () => { stop(); draw(); };
-// дебаунс: не перерахуємо весь історію на кожен піксель руху повзунка
-$("dSlider").oninput = () => {
-  $("dLbl").textContent = (+$("dSlider").value).toFixed(2);
-  clearTimeout(dDebounce);
-  dDebounce = setTimeout(rebuild, 160);
-};
+$("dSlider").oninput = rebuild;
 $("topSel").onchange = draw;
 document.onkeydown = e => {
   if (matches.length && !["INPUT", "SELECT"].includes(e.target.tagName)) {
@@ -680,7 +506,7 @@ $("csvInput").onchange = e => {
 };
 
 if (new URLSearchParams(location.search).get("cli") === "1" && window.CLI_DATA && Array.isArray(CLI_DATA.matches) && CLI_DATA.matches.length) {
-  $("dSlider").value = Math.min(0.99, Math.max(0.01, +CLI_DATA.damping || 0.85));
+  $("dSlider").value = CLI_DATA.damping;
   const topStr = String(CLI_DATA.top);
   if (![...$("topSel").options].some(o => o.value === topStr)) {
     $("topSel").add(new Option(`Топ-${topStr}`, topStr));
