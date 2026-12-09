@@ -3,326 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tournament PageRank — Інтерактивна візуалізація</title>
+  <title>Tournament PageRank</title>
   <style>
     :root {
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #0284c7;
-      --accent-hover: #0369a1;
-      --gold: #f59e0b;
-      --green: #10b981;
-      --blue: #38bdf8;
-      --gray: #94a3b8;
+      --bg: #0b1120; --card: #111827; --subcard: #1e293b; --text: #f1f5f9;
+      --muted: #94a3b8; --border: #1f2937; --accent: #0ea5e9;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 18px 16px 40px; }
+
+    header, .bar, .legend, .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    header { justify-content: space-between; margin-bottom: 14px; }
+    h1 { font-size: 20px; margin: 0; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .card, .bar { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+
+    button, .btn, select {
+      border: 1px solid var(--border); background: var(--subcard); color: var(--text);
+      padding: 7px 12px; border-radius: 8px; font: 600 13px inherit; cursor: pointer;
     }
-    .wrap {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 20px 16px 40px;
+    button:hover:not(:disabled), .btn:hover { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary, .btn.primary, button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .badge { background: rgba(14, 165, 233, 0.15); color: var(--accent); padding: 4px 10px; border-radius: 99px; font-weight: 600; font-size: 12.5px; }
+    .grow { flex: 1; min-width: 210px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(380px, 1fr); gap: 14px; align-items: start; }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+    .main-grid .card { margin-bottom: 0; }
+
+    .empty { text-align: center; padding: 64px 20px; border: 2px dashed var(--border); }
+    .card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .legend { font-size: 12.5px; color: var(--muted); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--text); display: inline-block; margin-right: 4px; }
+    svg { width: 100%; height: auto; display: block; user-select: none; }
+    .node { cursor: pointer; }
+    #hoverLayer { pointer-events: none; }
+    #hoverLayer circle { stroke: #f8fafc; stroke-width: 2.5; fill-opacity: 1; }
+    .tip {
+      position: fixed; pointer-events: none; background: #020617; color: #f8fafc; border: 1px solid #38bdf8;
+      border-radius: 8px; padding: 8px 11px; font-size: 12.5px; opacity: 0; z-index: 20;
     }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    h1 {
-      font-size: 21px;
-      margin: 0 0 2px;
-    }
-    .subtitle {
-      color: var(--muted);
-      margin: 0;
-      font-size: 13.5px;
-    }
-    .file-box {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .file-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: border-color 0.15s;
-    }
-    .file-btn:hover { border-color: var(--accent); color: var(--accent); }
-    input[type="file"] { display: none; }
-    .badge {
-      background: #e0f2fe;
-      color: #0369a1;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 12.5px;
-    }
-    .badge.empty {
-      background: #f1f5f9;
-      color: var(--muted);
-    }
-    .controls {
-      display: grid;
-      grid-template-columns: auto 1fr auto auto auto;
-      gap: 14px 16px;
-      align-items: center;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
-    }
-    @media (max-width: 920px) {
-      .controls { grid-template-columns: 1fr 1fr; }
-      .btn-group, .slider-group { grid-column: 1 / -1; }
-    }
-    .btn-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    button.primary {
-      background: var(--accent);
-      color: #fff;
-      border: 0;
-      border-radius: 8px;
-      padding: 9px 14px;
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      min-width: 98px;
-    }
-    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
-    button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.secondary {
-      background: #f1f5f9;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 11px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    button.secondary:hover:not(:disabled) {
-      background: #e0f2fe;
-      border-color: var(--accent);
-      color: var(--accent-hover);
-    }
-    button.secondary:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    .ctrl-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-    .ctrl-group strong { color: var(--text); }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-    input[type="range"]:disabled { cursor: not-allowed; opacity: 0.5; }
-    select {
-      padding: 7px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--card);
-      color: var(--text);
-      font-size: 13.5px;
-      cursor: pointer;
-    }
-    .check-label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--text);
-      cursor: pointer;
-      user-select: none;
-    }
-    .card {
-      position: relative;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    }
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 72px 20px;
-      border: 2px dashed #cbd5e1;
-      border-radius: 10px;
-      background: #f8fafc;
-      margin: 6px 0;
-    }
-    .empty-state h2 {
-      margin: 0 0 6px;
-      font-size: 18px;
-      color: var(--text);
-    }
-    .empty-state p {
-      margin: 0 0 18px;
-      max-width: 480px;
-      color: var(--muted);
-      font-size: 13.5px;
-    }
-    .empty-upload-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--accent);
-      color: #fff;
-      padding: 11px 20px;
-      border-radius: 9px;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .empty-upload-btn:hover { background: var(--accent-hover); }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px 20px;
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-bottom: 8px;
-      padding: 0 6px;
-    }
-    .leg-item { display: flex; align-items: center; gap: 6px; }
-    .dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      border: 1.5px solid #0f172a;
-      display: inline-block;
-    }
-    svg {
-      width: 100%;
-      height: auto;
-      display: block;
-      user-select: none;
-    }
-    .bubble-group { cursor: pointer; }
-    .bubble-group:hover circle {
-      stroke-width: 2.4;
-      filter: brightness(1.04);
-    }
-    .status-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .status-bar b { color: var(--text); }
-    .tooltip {
-      position: fixed;
-      pointer-events: none;
-      background: #0f172a;
-      color: #f8fafc;
-      border: 1px solid #38bdf8;
-      border-radius: 8px;
-      padding: 9px 12px;
-      font-size: 12.5px;
-      line-height: 1.45;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
-      opacity: 0;
-      transition: opacity 0.1s;
-      z-index: 50;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 16px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      font-size: 13.5px;
-    }
-    th, td {
-      padding: 9px 12px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-    }
-    th { background: #f1f5f9; font-weight: 600; color: #334155; }
-    tr:last-child td { border-bottom: 0; }
-    .up { color: #059669; font-weight: 600; }
-    .dn { color: #dc2626; font-weight: 600; }
-    .hidden { display: none !important; }
+
+    .tbl-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: auto; max-height: 556px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td:nth-child(2) { white-space: normal; }
+    thead th { position: sticky; top: 0; z-index: 2; background: var(--subcard); font-size: 12px; color: var(--muted); }
+    .prog { width: 54px; height: 6px; background: var(--subcard); border-radius: 99px; display: inline-block; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+    .prog i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+    .up { color: #10b981; font-weight: 700; }
+    .dn { color: #ef4444; font-weight: 700; }
   </style>
 </head>
 <body>
 <div class="wrap">
   <header>
+    <h1>🏆 Турнірний PageRank</h1>
     <div>
-      <h1>Турнірний PageRank — Бульбашкова діаграма</h1>
-      <p class="subtitle">Вісь X — класичні очки (+1 / −1), вісь Y та площа бульки — модифікований рейтинг PageRank</p>
-    </div>
-    <div class="file-box">
-      <label class="file-btn">
-        📂 Завантажити CSV
-        <input type="file" id="csvInput" accept=".csv,.txt">
-      </label>
-      <span class="badge empty" id="datasetName">Файл не обрано</span>
+      <label class="btn">📂 Завантажити CSV <input type="file" id="csvInput" accept=".csv,.txt" hidden></label>
+      <span class="badge" id="badge">Файл не обрано</span>
     </div>
   </header>
 
-  <div class="controls">
-    <div class="btn-group">
-      <button class="primary" id="playBtn" disabled>▶ Грати</button>
-      <button class="secondary" id="prevDayBtn" title="Попередній ігровий день (←)" disabled>◀ День</button>
-      <button class="secondary" id="nextDayBtn" title="Наступний ігровий день (→)" disabled>День ▶</button>
-    </div>
+  <div class="card empty" id="empty">
+    <h2>Дані турніру ще не завантажено</h2>
+    <p class="muted" style="margin-bottom:16px">Запустіть <code>python cli.py -f шлях_до_файлу --ui</code або оберіть CSV-файл вручну.</p>
+    <label class="btn primary" for="csvInput">📂 Завантажити CSV-файл</label>
+  </div>
 
-    <div class="ctrl-group slider-group">
-      <span>Прогрес: <strong id="matchLabel">День 0/0 • Гра 0/0</strong></span>
-      <input type="range" id="matchSlider" min="1" max="1" value="1" disabled>
-    </div>
+  <div id="app" hidden>
+    <div class="bar">
+      <button class="primary" id="playBtn">▶ Грати</button>
+      <button id="prevBtn" title="Попередній день (←)">◀ День</button>
+      <button id="nextBtn" title="Наступний день (→)">День ▶</button>
 
-    <div class="ctrl-group">
-      <span>Коефіцієнт d: <strong id="dLabel">0.85</strong></span>
-      <input type="range" id="dSlider" min="0.50" max="0.95" step="0.05" value="0.85">
-    </div>
+      <div class="grow">
+        <div class="muted">Прогрес: <strong id="stepLbl" style="color:var(--text)"></strong></div>
+        <input type="range" id="slider" min="1" max="1" value="1">
+      </div>
 
-    <div class="ctrl-group">
-      <span>Кількість команд</span>
-      <select id="topSelect">
+      <div>
+        <div class="muted">Коефіцієнт d: <strong id="dLbl" style="color:var(--text)">0.85</strong></div>
+        <!-- CLI приймає будь-яке d строго між 0 і 1, тому повзунок теж широкий -->
+        <input type="range" id="dSlider" min="0.01" max="0.99" step="0.01" value="0.85">
+      </div>
+
+      <select id="topSel">
         <option value="5">Топ-5</option>
         <option value="10" selected>Топ-10</option>
         <option value="15">Топ-15</option>
@@ -330,511 +99,594 @@
       </select>
     </div>
 
-    <label class="check-label">
-      <input type="checkbox" id="decayCheck" checked>
-      Згасання у часі
-    </label>
-  </div>
+    <div class="main-grid">
+      <div class="card">
+        <div class="card-top">
+          <div class="tabs">
+            <button class="active" id="modeBubble">📊 Порівняння з класикою</button>
+            <button id="modeGraph">🕸️ Граф перемог</button>
+          </div>
+          <div class="legend" id="legend"></div>
+        </div>
 
-  <div class="card">
-    <div class="empty-state" id="emptyState">
-      <h2>Дані турніру ще не завантажено</h2>
-      <p>Запустіть програму з термінала (<code>python cli.py -f шлях_до_файлу --ui</code>) або оберіть CSV-файл вручну кнопкою нижче.</p>
-      <label class="empty-upload-btn" for="csvInput">📂 Завантажити CSV-файл</label>
-    </div>
-
-    <div id="chartSection" class="hidden">
-      <div class="legend">
-        <span class="leg-item"><span class="dot" style="background:var(--gold)"></span> Топ-3 PageRank</span>
-        <span class="leg-item"><span class="dot" style="background:var(--green)"></span> Стрибок вгору (+3 місця відносно класики)</span>
-        <span class="leg-item"><span class="dot" style="background:var(--blue)"></span> У межах обраного Топ-N</span>
-        <span class="leg-item"><span class="dot" style="background:var(--gray);opacity:.45"></span> Поза межами Топ-N</span>
+        <svg id="chart" viewBox="0 0 940 500"></svg>
       </div>
 
-      <svg id="chart" viewBox="0 0 960 540" role="img" aria-label="Бульбашкова діаграма PageRank"></svg>
-
-      <div class="status-bar">
-        <span id="lastMatchInfo">Останній матч: —</span>
-        <span id="insightInfo">Наведіть курсор на кульку для деталей</span>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Команда</th><th>PageRank</th><th>Класика</th><th>Різниця</th></tr>
+          </thead>
+          <tbody id="tbl"></tbody>
+        </table>
       </div>
     </div>
   </div>
-
-  <table id="rankingTable" class="hidden">
-    <thead>
-      <tr>
-        <th>Місце PR</th>
-        <th>Команда</th>
-        <th>PageRank</th>
-        <th>Класика (+1/−1)</th>
-        <th>Місце класика</th>
-        <th>Різниця місць</th>
-      </tr>
-    </thead>
-    <tbody id="tableBody"></tbody>
-  </table>
 </div>
 
-<div class="tooltip" id="tooltip"></div>
+<div class="tip" id="tip"></div>
 
 <script src="ui_data.js" onerror="window.CLI_DATA = null;"></script>
 <script>
 const $ = id => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let matches = [], snaps = [], dayEnds = [], timer = null, viewMode = "bubble";
 
-function parseDateMs(str) {
-  const s = (str || "").trim();
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
-  m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
-  if (m) {
-    let y = +m[3];
-    if (y < 100) y += y >= 70 ? 1900 : 2000;
-    return Date.UTC(y, +m[2] - 1, +m[1]);
+// ---------- CSV ----------
+
+function splitRow(line, sep) {
+  const re = new RegExp(`\\s*(?:"([^"]*(?:""[^"]*)*)"|([^${sep}"]*))\\s*(?:${sep}|$)`, "g");
+  const out = [];
+  let m;
+  while ((m = re.exec(line)) !== null) {
+    if (m[0] === "" && m.index === line.length) break;
+    out.push((m[1] !== undefined ? m[1].replace(/""/g, '"') : m[2]).trim());
+    if (m.index === line.length) break;
   }
+  return out;
+}
+
+// '4–3', '4-3', '1–1 (a.e.t.)' -> [4, 3] (як parse_score у parser.py)
+function parseScore(text) {
+  const m = String(text).match(/(\d+)\s*[–—-]\s*(\d+)/);
+  return m ? [+m[1], +m[2]] : null;
+}
+
+// Дати: ISO, д.мм.рррр, сезон '1955–56' / '1998/99' (кінець сезону), просто рік.
+function parseDateStr(dateStr) {
+  let m = dateStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  m = dateStr.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
+  if (m) {
+    const y = +m[3] < 100 ? +m[3] + 2000 : +m[3];
+    return Date.UTC(y, +m[2] - 1, +m[1]); // день перший (dayfirst), як у parser.py
+  }
+  m = dateStr.match(/^(\d{4})\s*[–—\/-]\s*(\d{2,4})$/);
+  if (m) return Date.UTC(+m[1] + 1, 4, 31); // сезон -> 31 травня наступного року
+  if (/^\d{4}$/.test(dateStr)) return Date.UTC(+dateStr, 0, 1);
   return 0;
 }
 
 function parseCSV(text) {
-  const clean = text.replace(/^\uFEFF/, "").trim();
-  const lines = clean.split(/\r?\n/).filter(l => l.trim().length > 0);
-  if (lines.length < 2) throw new Error("Файл порожній або не містить матчів.");
+  const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error("Файл порожній або не містить матчів");
 
-  const first = lines[0];
-  const delim = (first.split(";").length > first.split(",").length) ? ";" : ",";
-  const headers = first.split(delim).map(h => h.trim().toLowerCase());
+  const sep = lines[0].includes(";") ? ";" : ",";
+  const head = splitRow(lines[0], sep).map(h => h.toLowerCase());
+  const col = names => head.findIndex(h => names.includes(h));
 
-  const findCol = names => headers.findIndex(h => names.includes(h));
-  const iT1 = findCol(["hometeam", "team1", "home_team"]);
-  const iT2 = findCol(["awayteam", "team2", "away_team"]);
-  const iS1 = findCol(["fthg", "score1", "home_score"]);
-  const iS2 = findCol(["ftag", "score2", "away_score"]);
-  const iDt = findCol(["date", "season"]);
+  // football-data / generic / intl-results
+  const iT1 = col(["hometeam", "team1", "home_team"]);
+  const iT2 = col(["awayteam", "team2", "away_team"]);
+  const iS1 = col(["fthg", "score1", "home_score"]);
+  const iS2 = col(["ftag", "score2", "away_score"]);
+  // ucl-finals: Winners / Runners-up / Season / Score ("4–3")
+  const iWin = col(["winners", "winner"]);
+  const iLos = col(["runners-up", "runner-up", "losers", "loser"]);
+  const iSc = col(["score"]);
+  const iDt = col(["date", "season"]);
 
-  if (iT1 < 0 || iT2 < 0 || iS1 < 0 || iS2 < 0) {
-    throw new Error("Не знайдено потрібні колонки (HomeTeam/AwayTeam/FTHG/FTAG або team1/team2/score1/score2).");
+  let iTm1, iTm2;
+  if (iT1 >= 0 && iT2 >= 0) { iTm1 = iT1; iTm2 = iT2; }
+  else if (iWin >= 0 && iLos >= 0) { iTm1 = iWin; iTm2 = iLos; }
+  else throw new Error("Не знайдено колонок із назвами команд (HomeTeam/AwayTeam або Winners/Runners-up)");
+
+  const hasScores = iS1 >= 0 && iS2 >= 0;
+  const hasScoreCol = !hasScores && iSc >= 0;
+  if (!hasScores && !hasScoreCol) {
+    throw new Error("Не знайдено колонок із рахунками (FTHG/FTAG, score1/score2 або Score)");
   }
 
-  const matches = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(delim).map(c => c.trim());
-    const t1 = cols[iT1], t2 = cols[iT2];
-    const s1 = parseInt(cols[iS1], 10), s2 = parseInt(cols[iS2], 10);
-    if (!t1 || !t2 || t1 === t2 || Number.isNaN(s1) || Number.isNaN(s2)) continue;
-    const rawDate = iDt >= 0 ? cols[iDt] : "";
-    matches.push({
-      team1: t1,
-      team2: t2,
-      score1: s1,
-      score2: s2,
-      dateStr: rawDate || `Матч #${i}`,
-      dateMs: parseDateMs(rawDate)
-    });
-  }
+  const parsed = lines.slice(1).map((line, idx) => {
+    const c = splitRow(line, sep);
+    const dateStr = iDt >= 0 && c[iDt] ? c[iDt] : `#${idx + 1}`;
+    let score1, score2;
+    if (hasScores) {
+      score1 = Number(c[iS1]); score2 = Number(c[iS2]);
+    } else if (hasScoreCol) {
+      const p = parseScore(c[iSc]);
+      if (!p) return null;
+      [score1, score2] = p;
+    } else {
+      score1 = 1; score2 = 0; // формат winner/loser без рахунку
+    }
+    return { team1: c[iTm1], team2: c[iTm2], score1, score2, dateStr, dateMs: parseDateStr(dateStr), order: idx };
+  }).filter(m =>
+    m && m.team1 && m.team2 && m.team1 !== m.team2 &&
+    Number.isFinite(m.score1) && Number.isFinite(m.score2) &&
+    m.score1 >= 0 && m.score2 >= 0
+  ).sort((a, b) => (a.dateMs - b.dateMs) || (a.order - b.order));
 
-  if (!matches.length) throw new Error("Не вдалося зчитати жодного коректного матчу.");
-  matches.sort((a, b) => a.dateMs - b.dateMs);
-  return matches;
+  if (!parsed.length) throw new Error("У файлі не знайдено коректних матчів");
+  return parsed;
 }
 
-function computeSnapshots(matches, damping, useDecay) {
-  const teamSet = new Set();
-  matches.forEach(m => { teamSet.add(m.team1); teamSet.add(m.team2); });
-  const allTeams = Array.from(teamSet).sort();
-  const n = allTeams.length;
-  const idxOf = Object.fromEntries(allTeams.map((t, i) => [t, i]));
+// ---------- Розрахунок історії ----------
 
-  const snapshots = [];
-  for (let k = 1; k <= matches.length; k++) {
-    const latestMs = matches[k - 1].dateMs;
-    const W = Array.from({ length: n }, () => new Map());
-    const P = new Float64Array(n);
-    const L = new Float64Array(n);
-    const C = new Int32Array(n);
+function ranksOf(r, C) {
+  const n = r.length;
+  const orderPR = [...Array(n).keys()].sort((a, b) => r[b] - r[a]);
+  const orderCl = [...Array(n).keys()].sort((a, b) => C[b] - C[a] || r[b] - r[a]);
+  const rankPR = new Int32Array(n), rankCl = new Int32Array(n);
+  orderPR.forEach((t, pos) => rankPR[t] = pos + 1);
+  orderCl.forEach((t, pos) => rankCl[t] = pos + 1);
+  return { orderPR, rankPR, rankCl };
+}
 
-    const addEdge = (from, to, w) => {
-      W[from].set(to, (W[from].get(to) || 0) + w);
-      P[to] += w;
-      L[from] += w;
-    };
+function calcHistory(list, rawD) {
+  const d = Math.min(0.99, Math.max(0.01, rawD));
+  const teams = [...new Set(list.flatMap(m => [m.team1, m.team2]))].sort();
+  const n = teams.length;
+  const idx = Object.fromEntries(teams.map((t, i) => [t, i]));
 
-    for (let i = 0; i < k; i++) {
-      const m = matches[i];
-      const u = idxOf[m.team1], v = idxOf[m.team2];
-      const days = latestMs > 0 && m.dateMs > 0 ? Math.max(0, (latestMs - m.dateMs) / 86400000) : 0;
-      const tw = useDecay ? Math.pow(0.5, days / 365) : 1.0;
+  // Швидкий шлях: усі матчі з датами.
+  // Вага ребра = diff * 0.5^((latest_k - date_i)/365) = A(k) * B(i), тому базову
+  // матрицю W будуємо ОДНУ РАЗ (з вагами B(i)), а для кожного знімка достатньо
+  // скаляра A(k). У PageRank відношення w/L[L] від A не залежить, тому ітерації
+  // йдуть по базових вагах. Плюс warm-start: r беремо з попереднього знімка.
+  if (list.every(m => m.dateMs > 0)) {
+    const DAYMS = 86400000, HL = 365 * DAYMS;
+    const R = list[list.length - 1].dateMs; // еталонна дата — останній матч
+    const Wb = new Float64Array(n * n);
+    const Pb = new Float64Array(n), Lb = new Float64Array(n);
 
+    for (const m of list) {
+      const u = idx[m.team1], v = idx[m.team2];
+      const b = Math.pow(2, (R - m.dateMs) / HL);
       if (m.score1 > m.score2) {
-        addEdge(v, u, (m.score1 - m.score2) * tw);
-        C[u] += 1; C[v] -= 1;
+        const w = (m.score1 - m.score2) * b;
+        Wb[v * n + u] += w; Pb[u] += w; Lb[v] += w;
       } else if (m.score2 > m.score1) {
-        addEdge(u, v, (m.score2 - m.score1) * tw);
-        C[v] += 1; C[u] -= 1;
+        const w = (m.score2 - m.score1) * b;
+        Wb[u * n + v] += w; Pb[v] += w; Lb[u] += w;
       } else {
-        addEdge(u, v, 0.5 * tw);
-        addEdge(v, u, 0.5 * tw);
+        const w = 0.5 * b;
+        Wb[u * n + v] += w; Wb[v * n + u] += w;
+        Pb[u] += w; Pb[v] += w; Lb[u] += w; Lb[v] += w;
       }
     }
+    let sumPb = 0;
+    for (let i = 0; i < n; i++) sumPb += Pb[i];
 
-    let sumP = 0;
-    for (let i = 0; i < n; i++) sumP += P[i];
-    const total = sumP + n;
-    const s = new Float64Array(n);
-    for (let i = 0; i < n; i++) s[i] = (P[i] + 1.0) / total;
+    const snapsOut = [];
+    const C = new Int32Array(n); // класична таблиця накопичується інкрементально
+    let rPrev = null;
 
+    for (let k = 0; k < list.length; k++) {
+      const m = list[k];
+      if (m.score1 > m.score2) { C[idx[m.team1]]++; C[idx[m.team2]]--; }
+      else if (m.score2 > m.score1) { C[idx[m.team2]]++; C[idx[m.team1]]--; }
+
+      const A = Math.pow(2, (m.dateMs - R) / HL); // <= 1
+      const denom = A * sumPb + n;
+      const s = new Float64Array(n);
+      for (let i = 0; i < n; i++) s[i] = (A * Pb[i] + 1) / denom;
+
+      let r = rPrev ? Float64Array.from(rPrev) : Float64Array.from(s);
+      for (let iter = 0; iter < 500; iter++) {
+        let dangling = 0;
+        for (let i = 0; i < n; i++) if (!Lb[i]) dangling += r[i];
+        const base = (1 - d) + d * dangling;
+        const next = new Float64Array(n);
+        for (let i = 0; i < n; i++) next[i] = base * s[i];
+        for (let u = 0; u < n; u++) {
+          if (!Lb[u]) continue;
+          const share = (d * r[u]) / Lb[u];
+          const off = u * n;
+          for (let v = 0; v < n; v++) {
+            const w = Wb[off + v];
+            if (w) next[v] += share * w;
+          }
+        }
+        let diff = 0;
+        for (let i = 0; i < n; i++) diff += Math.abs(next[i] - r[i]);
+        r = next;
+        if (diff < 1e-12) break;
+      }
+      rPrev = r;
+
+      const { orderPR, rankPR, rankCl } = ranksOf(r, C);
+      snapsOut.push({ teams, n, W: Wb, wScale: A, r, C: Int32Array.from(C), orderPR, rankPR, rankCl, last: m });
+    }
+    return snapsOut;
+  }
+
+  // Fallback для матчів без дат: повний перебудовчий шлях (як раніше).
+  const out = [];
+  for (let k = 0; k < list.length; k++) {
+    const latestMs = list[k].dateMs;
+    const W = new Float64Array(n * n);
+    const P = new Float64Array(n), L = new Float64Array(n), C = new Int32Array(n);
+    const edge = (from, to, w) => { W[from * n + to] += w; P[to] += w; L[from] += w; };
+
+    for (let i = 0; i <= k; i++) {
+      const m = list[i], u = idx[m.team1], v = idx[m.team2];
+      const days = latestMs && m.dateMs ? Math.max(0, (latestMs - m.dateMs) / DAYMS_SAFE()) : 0;
+      const tw = Math.pow(0.5, days / 365);
+      if (m.score1 > m.score2) { edge(v, u, (m.score1 - m.score2) * tw); C[u]++; C[v]--; }
+      else if (m.score2 > m.score1) { edge(u, v, (m.score2 - m.score1) * tw); C[v]++; C[u]--; }
+      else { edge(u, v, 0.5 * tw); edge(v, u, 0.5 * tw); }
+    }
+
+    const total = P.reduce((a, b) => a + b, 0) + n;
+    const s = P.map(p => (p + 1) / total);
     let r = Float64Array.from(s);
+
     for (let iter = 0; iter < 500; iter++) {
       let dangling = 0;
-      for (let i = 0; i < n; i++) if (L[i] === 0) dangling += r[i];
-
-      const next = new Float64Array(n);
-      const base = (1 - damping) + damping * dangling;
-      for (let i = 0; i < n; i++) next[i] = base * s[i];
-
-      for (let loser = 0; loser < n; loser++) {
-        if (L[loser] > 0) {
-          const share = damping * r[loser] / L[loser];
-          for (const [winner, w] of W[loser]) next[winner] += share * w;
+      for (let i = 0; i < n; i++) if (!L[i]) dangling += r[i];
+      const next = s.map(si => ((1 - d) + d * dangling) * si);
+      for (let u = 0; u < n; u++) {
+        if (!L[u]) continue;
+        const share = (d * r[u]) / L[u];
+        const rowOffset = u * n;
+        for (let v = 0; v < n; v++) {
+          const w = W[rowOffset + v];
+          if (w) next[v] += share * w;
         }
       }
-
       let diff = 0;
       for (let i = 0; i < n; i++) diff += Math.abs(next[i] - r[i]);
       r = next;
       if (diff < 1e-12) break;
     }
 
-    const orderPR = Array.from({ length: n }, (_, i) => i).sort((a, b) => r[b] - r[a]);
-    const orderCl = Array.from({ length: n }, (_, i) => i).sort((a, b) => C[b] - C[a] || r[b] - r[a]);
-    const rankPR = new Int32Array(n);
-    const rankCl = new Int32Array(n);
-    orderPR.forEach((t, pos) => rankPR[t] = pos + 1);
-    orderCl.forEach((t, pos) => rankCl[t] = pos + 1);
-
-    snapshots.push({ allTeams, r, C, orderPR, rankPR, rankCl, lastMatch: matches[k - 1] });
+    const { orderPR, rankPR, rankCl } = ranksOf(r, C);
+    out.push({ teams, n, W, wScale: 1, r, C, orderPR, rankPR, rankCl, last: list[k] });
   }
-  return snapshots;
+  return out;
 }
 
-function fitBubbleText(name, radius) {
-  let lines = [name];
-  if (name.includes(" ") && name.length >= 8) {
-    const mid = Math.floor(name.length / 2);
-    let bestSplit = -1;
-    for (let i = 1; i < name.length - 1; i++) {
-      if (name[i] === " " && (bestSplit === -1 || Math.abs(i - mid) < Math.abs(bestSplit - mid))) {
-        bestSplit = i;
-      }
-    }
-    if (bestSplit !== -1) {
-      lines = [name.slice(0, bestSplit), name.slice(bestSplit + 1)];
-    }
-  }
+function DAYMS_SAFE() { return 86400000; }
 
-  const maxLineLen = Math.max(...lines.map(l => l.length));
-  const usableWidth = radius * (lines.length === 1 ? 1.72 : 1.50);
-  const byWidth = usableWidth / (maxLineLen * 0.56);
-  const byHeight = radius * (lines.length === 1 ? 0.62 : 0.43);
-  let fontSize = Math.min(16, Math.min(byWidth, byHeight));
-
-  if (fontSize < 6.4) {
-    fontSize = 6.4;
-    const maxChars = Math.max(4, Math.floor(usableWidth / (fontSize * 0.56)));
-    lines = lines.map(l => l.length > maxChars ? l.slice(0, maxChars - 1) + "…" : l);
-  }
-
-  return { lines, fontSize };
-}
-
-let matches = [];
-let snapshots = [];
-let dayEndIndices = [];
-let timer = null;
-
-function computeDayEnds() {
-  const ends = [];
-  for (let i = 0; i < snapshots.length; i++) {
-    const d = snapshots[i].lastMatch.dateStr;
-    if (i === snapshots.length - 1 || snapshots[i + 1].lastMatch.dateStr !== d) {
-      ends.push(i);
+// τ Кендала між PageRank і класикою (як kendall_tau у test_generator.py)
+function kendallTau(snap) {
+  const n = snap.n;
+  if (n < 2 || n > 300) return null; // для завеликих списків — пропускаємо
+  let c = 0, d = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const p = (snap.r[i] - snap.r[j]) * (snap.C[i] - snap.C[j]);
+      if (p > 0) c++; else if (p < 0) d++;
     }
   }
-  return ends;
+  return (c - d) / (n * (n - 1) / 2);
 }
 
-function stepDay(direction) {
-  if (!snapshots.length || !dayEndIndices.length) return;
-  stopPlay();
-  const sl = $("matchSlider");
-  const idx = parseInt(sl.value, 10) - 1;
+// ---------- Малювання ----------
 
-  if (direction > 0) {
-    const nextEnd = dayEndIndices.find(e => e > idx);
-    if (nextEnd !== undefined) {
-      sl.value = nextEnd + 1;
-      render();
-    }
-  } else {
-    let prevEnd = -1;
-    for (let i = dayEndIndices.length - 1; i >= 0; i--) {
-      if (dayEndIndices[i] < idx) {
-        prevEnd = dayEndIndices[i];
-        break;
-      }
-    }
-    if (prevEnd !== -1) {
-      sl.value = prevEnd + 1;
-      render();
-    } else if (idx > 0) {
-      sl.value = 1;
-      render();
-    }
-  }
+function addEl(tag, attrs, parent) {
+  const el = document.createElementNS(NS, tag);
+  Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+  return parent.appendChild(el);
 }
 
-function rebuild() {
-  if (!matches.length) return;
-  const d = parseFloat($("dSlider").value);
-  const decay = $("decayCheck").checked;
-  $("dLabel").textContent = d.toFixed(2);
-  snapshots = computeSnapshots(matches, d, decay);
-  dayEndIndices = computeDayEnds();
-  render();
-}
-
-function render() {
-  if (!snapshots.length) return;
-  const idx = parseInt($("matchSlider").value, 10) - 1;
-  const snap = snapshots[idx];
-  const topN = parseInt($("topSelect").value, 10);
-  const n = snap.allTeams.length;
-
-  const dayNum = Math.max(1, dayEndIndices.findIndex(e => e >= idx) + 1);
-  $("matchLabel").textContent = `День ${dayNum}/${dayEndIndices.length} • Гра ${idx + 1}/${snapshots.length} (${snap.lastMatch.dateStr})`;
-  $("prevDayBtn").disabled = idx <= 0;
-  $("nextDayBtn").disabled = idx >= snapshots.length - 1;
-
-  const lm = snap.lastMatch;
-  $("lastMatchInfo").innerHTML = `Матч #${idx + 1}: <b>${lm.team1} ${lm.score1}–${lm.score2} ${lm.team2}</b> (${lm.dateStr})`;
-
-  let minX = 0, maxX = 0, maxY = 0.05;
-  snapshots.forEach(sn => {
-    for (let i = 0; i < n; i++) {
-      if (sn.C[i] < minX) minX = sn.C[i];
-      if (sn.C[i] > maxX) maxX = sn.C[i];
-      if (sn.r[i] > maxY) maxY = sn.r[i];
-    }
+function drawBubbleLabel(g, name, cx, cy, rad) {
+  const sp = name.length >= 8 ? name.indexOf(" ", Math.floor(name.length / 2) - 2) : -1;
+  const lines = sp > 0 ? [name.slice(0, sp), name.slice(sp + 1)] : [name];
+  const fs = Math.min(13.5, Math.max(7, (rad * (lines.length === 1 ? 1.65 : 1.45)) / (Math.max(...lines.map(l => l.length)) * 0.58)));
+  const txt = addEl("text", { x: cx, y: cy, "text-anchor": "middle", fill: "#0f172a", "font-size": fs.toFixed(1), "font-weight": 700, "pointer-events": "none" }, g);
+  lines.forEach((line, i) => {
+    const dy = lines.length === 1 ? 0 : (i === 0 ? -fs * 0.5 : fs * 0.6);
+    addEl("tspan", { x: cx, y: (cy + dy).toFixed(1), "dominant-baseline": "central" }, txt).textContent = line;
   });
-  minX -= 2.5; maxX += 2.5; maxY *= 1.18;
+}
+
+function clearHover() {
+  $("tip").style.opacity = 0;
+  const hl = $("hoverLayer");
+  if (hl) hl.innerHTML = "";
+}
+
+function bindTip(el, snap, t) {
+  const pr = snap.r[t], cl = snap.C[t], pR = snap.rankPR[t], cR = snap.rankCl[t], diff = cR - pR;
+  el.onmouseenter = e => {
+    const hl = $("hoverLayer");
+    if (hl) hl.innerHTML = el.innerHTML;
+    $("tip").innerHTML = `<b>${esc(snap.teams[t])}</b><br>PageRank: #${pR} (${(pr * 100).toFixed(2)}%)<br>Класика: #${cR} (${cl > 0 ? "+" + cl : cl})<br>Різниця: <b>${diff > 0 ? "↑ +" + diff : diff}</b>`;
+    $("tip").style.opacity = 1;
+    el.onmousemove(e);
+  };
+  el.onmousemove = e => { $("tip").style.left = (e.clientX + 12) + "px"; $("tip").style.top = (e.clientY - 52) + "px"; };
+  el.onmouseleave = clearHover;
+}
+
+// Межі осі X кешуються: не переобчислюємо по всіх знімках на кожен кадр
+let axisCache = null;
+function xAxis(topN) {
+  const key = `${topN}|${$("dSlider").value}|${snaps.length}`;
+  if (axisCache && axisCache.key === key) return axisCache;
+  let minX = Infinity, maxX = -Infinity;
+  snaps.forEach(s => s.orderPR.slice(0, Math.min(s.n, topN)).forEach(t => {
+    if (s.C[t] < minX) minX = s.C[t];
+    if (s.C[t] > maxX) maxX = s.C[t];
+  }));
+  if (!Number.isFinite(minX)) { minX = -1; maxX = 1; }
+  const padX = Math.max(1, Math.ceil(Math.max(2, maxX - minX) * 0.1));
+  axisCache = { key, minX: minX - padX, maxX: maxX + padX };
+  return axisCache;
+}
+
+function draw() {
+  clearHover();
+  const idx = +$("slider").value - 1;
+  const snap = snaps[idx], topN = +$("topSel").value, n = snap.n;
+  const day = dayEnds.findIndex(e => e >= idx) + 1;
+  const visible = snap.orderPR.slice(0, Math.min(n, topN));
+
+  $("stepLbl").textContent = `День ${day}/${dayEnds.length} • Гра ${idx + 1}/${snaps.length}`;
+  $("prevBtn").disabled = idx <= 0;
+  $("nextBtn").disabled = idx >= snaps.length - 1;
+  $("playBtn").disabled = snaps.length <= 1;
+
+  const tau = kendallTau(snap);
+  const tauStr = tau === null ? "—" : tau.toFixed(2);
 
   const svg = $("chart");
   svg.innerHTML = "";
-  const pad = { l: 64, r: 44, t: 38, b: 48 };
-  const W = 960 - pad.l - pad.r;
-  const H = 540 - pad.t - pad.b;
+  svg.onmouseleave = clearHover;
 
-  const toX = v => pad.l + ((v - minX) / Math.max(1, maxX - minX)) * W;
-  const toY = v => pad.t + H - (v / maxY) * H;
+  if (viewMode === "bubble") {
+    $("legend").innerHTML = `
+      <span><i class="dot" style="background:#f59e0b"></i>Топ-3 PageRank</span>
+      <span><i class="dot" style="background:#38bdf8"></i>У Топ-N</span>
+      <span>τ(PageRank ↔ Класика): <b style="color:var(--text)">${tauStr}</b></span>`;
 
-  const el = (tag, attrs, parent = svg) => {
-    const node = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-    parent.appendChild(node);
-    return node;
-  };
+    const { minX, maxX } = xAxis(topN);
 
-  for (let step = 0; step <= 5; step++) {
-    const val = (maxY * step) / 5;
-    const y = toY(val);
-    el("line", { x1: pad.l, x2: pad.l + W, y1: y, y2: y, stroke: "#e2e8f0", "stroke-dasharray": "4 4" });
-    el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", fill: "#64748b", "font-size": 11.5 }).textContent = (val * 100).toFixed(1) + "%";
-  }
+    const vals = visible.map(t => snap.r[t]);
+    const minPR = vals.length ? Math.min(...vals) : 0;
+    const maxPR = vals.length ? Math.max(...vals) : 0.01;
+    const maxY = Math.max(0.01, maxPR * 1.18);
 
-  const zeroX = toX(0);
-  el("line", { x1: zeroX, x2: zeroX, y1: pad.t, y2: pad.t + H, stroke: "#94a3b8", "stroke-dasharray": "5 4" });
+    const pad = { l: 58, r: 30, t: 26, b: 42 }, W = 940 - pad.l - pad.r, H = 500 - pad.t - pad.b;
+    const toX = v => pad.l + ((v - minX) / Math.max(1, maxX - minX)) * W;
+    const toY = v => pad.t + H - (v / maxY) * H;
 
-  const xStep = Math.max(1, Math.ceil((maxX - minX) / 10));
-  for (let v = Math.ceil(minX / xStep) * xStep; v <= maxX; v += xStep) {
-    const x = toX(v);
-    el("text", { x, y: pad.t + H + 20, "text-anchor": "middle", fill: "#64748b", "font-size": 11.5 }).textContent = v > 0 ? `+${v}` : v;
-  }
+    for (let i = 0; i <= 5; i++) {
+      const val = (maxY * i) / 5, y = toY(val);
+      addEl("line", { x1: pad.l, x2: pad.l + W, y1: y, y2: y, stroke: "#1e293b", "stroke-dasharray": "4 4" }, svg);
+      addEl("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", fill: "#94a3b8", "font-size": 11 }, svg).textContent = (val * 100).toFixed(1) + "%";
+    }
+    if (minX < 0 && maxX > 0) {
+      addEl("line", { x1: toX(0), x2: toX(0), y1: pad.t, y2: pad.t + H, stroke: "#94a3b8", "stroke-dasharray": "5 4", opacity: 0.5 }, svg);
+    }
+    const stepX = Math.max(1, Math.ceil((maxX - minX) / 10));
+    for (let v = Math.ceil(minX / stepX) * stepX; v <= maxX; v += stepX) {
+      addEl("text", { x: toX(v), y: pad.t + H + 18, "text-anchor": "middle", fill: "#94a3b8", "font-size": 11 }, svg).textContent = v > 0 ? `+${v}` : v;
+    }
+    addEl("text", { x: pad.l + W / 2, y: 492, "text-anchor": "middle", fill: "#94a3b8", "font-size": 12, "font-weight": 600 }, svg).textContent = "Класичний рейтинг (+1 / −1)";
+    addEl("text", { x: 15, y: pad.t + H / 2, transform: `rotate(-90 15 ${pad.t + H / 2})`, "text-anchor": "middle", fill: "#94a3b8", "font-size": 12, "font-weight": 600 }, svg).textContent = "PageRank (%)";
 
-  el("text", { x: pad.l + W / 2, y: 530, "text-anchor": "middle", fill: "#334155", "font-weight": 600, "font-size": 12.5 })
-    .textContent = "Класичний рейтинг (+1 за перемогу, −1 за поразку)";
-  el("text", { x: 16, y: pad.t + H / 2, transform: `rotate(-90 16 ${pad.t + H / 2})`, "text-anchor": "middle", fill: "#334155", "font-weight": 600, "font-size": 12.5 })
-    .textContent = "PageRank (%)";
+    visible.forEach(t => {
+      const pr = snap.r[t], pR = snap.rankPR[t];
+      const strength = maxPR > minPR ? (pr - minPR) / (maxPR - minPR) : 0.5;
+      const cx = toX(snap.C[t]), cy = toY(pr), rad = 13 + 25 * Math.pow(strength, 1.2);
+      const fill = pR <= 3 ? "#f59e0b" : "#38bdf8";
 
-  const drawOrder = [...snap.orderPR].reverse();
-  let bestJump = { team: null, diff: 0 };
+      const g = addEl("g", { class: "node" }, svg);
+      addEl("circle", { cx, cy, r: rad, fill, "fill-opacity": 0.9, stroke: "#0b1120", "stroke-width": 2 }, g);
+      drawBubbleLabel(g, snap.teams[t], cx, cy, rad);
+      bindTip(g, snap, t);
+    });
+  } else {
+    $("legend").innerHTML = `
+      <span><i class="dot" style="background:#f59e0b"></i>Топ-3</span>
+      <span style="color:#10b981">━ перемоги</span>
+      <span style="color:#38bdf8">━ нічия</span>
+      <span style="color:#ef4444">━ поразки</span>
+      <span>τ: <b style="color:var(--text)">${tauStr}</b></span>`;
 
-  drawOrder.forEach(t => {
-    const pr = snap.r[t];
-    const cl = snap.C[t];
-    const pRank = snap.rankPR[t];
-    const cRank = snap.rankCl[t];
-    const diff = cRank - pRank;
-    if (diff > bestJump.diff) bestJump = { team: snap.allTeams[t], diff };
-
-    const cx = toX(cl);
-    const cy = toY(pr);
-    const radius = Math.max(13, Math.min(46, 11 + 16 * Math.sqrt(pr * n)));
-    const inTop = pRank <= topN;
-
-    let fill = "#38bdf8", opacity = 0.88;
-    if (pRank <= 3) { fill = "#f59e0b"; opacity = 0.95; }
-    else if (inTop && diff >= 3) { fill = "#10b981"; opacity = 0.92; }
-    else if (!inTop) { fill = "#94a3b8"; opacity = 0.35; }
-
-    const group = el("g", { class: "bubble-group" });
-
-    el("circle", {
-      cx, cy, r: radius, fill, "fill-opacity": opacity,
-      stroke: "#0f172a", "stroke-width": inTop ? 1.5 : 0.8
-    }, group);
-
-    if (inTop) {
-      const { lines, fontSize } = fitBubbleText(snap.allTeams[t], radius);
-      const textEl = el("text", {
-        x: cx,
-        y: cy,
-        "text-anchor": "middle",
-        fill: "#0f172a",
-        "font-size": fontSize.toFixed(1),
-        "font-weight": pRank <= 3 ? 700 : 600,
-        "pointer-events": "none"
-      }, group);
-
-      if (lines.length === 1) {
-        textEl.setAttribute("dominant-baseline", "central");
-        textEl.textContent = lines[0];
+    const showTeams = snap.orderPR.slice(0, Math.min(n, Math.min(topN, 24)));
+    const kCount = showTeams.length;
+    const cx0 = 470, cy0 = 250, R = 195;
+    const pos = {};
+    showTeams.forEach((t, i) => {
+      if (kCount === 1) {
+        pos[t] = { x: cx0, y: cy0 };
       } else {
-        const lineGap = fontSize * 1.12;
-        lines.forEach((line, idxLine) => {
-          const tspan = el("tspan", {
-            x: cx,
-            y: (cy + (idxLine === 0 ? -lineGap * 0.45 : lineGap * 0.55)).toFixed(1),
-            "dominant-baseline": "central"
-          }, textEl);
-          tspan.textContent = line;
-        });
+        const ang = (2 * Math.PI * i) / kCount - Math.PI / 2;
+        pos[t] = { x: cx0 + R * Math.cos(ang), y: cy0 + R * Math.sin(ang) };
+      }
+    });
+
+    // ваги зберігаються базовими (спільними для всіх знімків), тому множимо на wScale
+    const edgeEls = [];
+    for (let i = 0; i < kCount; i++) {
+      const u = showTeams[i];
+      for (let j = i + 1; j < kCount; j++) {
+        const v = showTeams[j];
+        const wUV = snap.W[u * n + v] * snap.wScale;
+        const wVU = snap.W[v * n + u] * snap.wScale;
+        if (!wUV && !wVU) continue;
+        const line = addEl("line", {
+          x1: pos[u].x, y1: pos[u].y, x2: pos[v].x, y2: pos[v].y,
+          stroke: "#94a3b8", "stroke-opacity": 0.18, "stroke-width": Math.min(4, 1 + (wUV + wVU) * 0.4)
+        }, svg);
+        edgeEls.push({ u, v, wUV, wVU, line });
       }
     }
 
-    group.addEventListener("mouseenter", e => {
-      const diffTxt = diff > 0 ? `↑ +${diff}` : (diff < 0 ? `↓ ${diff}` : "0");
-      $("tooltip").innerHTML =
-        `<b>${snap.allTeams[t]}</b><br>` +
-        `PageRank: <b>#${pRank}</b> (${(pr * 100).toFixed(2)}%)<br>` +
-        `Класика: <b>#${cRank}</b> (${cl > 0 ? "+" + cl : cl} очок)<br>` +
-        `Зміна позиції: <b>${diffTxt}</b>`;
-      $("tooltip").style.opacity = 1;
-      moveTip(e);
+    const resetEdges = () => {
+      edgeEls.forEach(ed => {
+        ed.line.setAttribute("stroke", "#94a3b8");
+        ed.line.setAttribute("stroke-opacity", "0.18");
+        ed.line.setAttribute("stroke-width", Math.min(4, 1 + (ed.wUV + ed.wVU) * 0.4));
+      });
+    };
+    svg.onmouseleave = () => { clearHover(); resetEdges(); };
+
+    const gVals = showTeams.map(t => snap.r[t]);
+    const gMin = gVals.length ? Math.min(...gVals) : 0;
+    const gMax = gVals.length ? Math.max(...gVals) : 0.01;
+
+    showTeams.forEach(t => {
+      const pR = snap.rankPR[t], pr = snap.r[t];
+      const strength = gMax > gMin ? (pr - gMin) / (gMax - gMin) : 0.5;
+      const rad = 14 + 24 * Math.pow(strength, 1.2);
+      const fill = pR <= 3 ? "#f59e0b" : "#38bdf8";
+      const g = addEl("g", { class: "node" }, svg);
+      addEl("circle", { cx: pos[t].x, cy: pos[t].y, r: rad, fill, "fill-opacity": 0.94, stroke: "#0b1120", "stroke-width": 2 }, g);
+      drawBubbleLabel(g, snap.teams[t], pos[t].x, pos[t].y, rad);
+      bindTip(g, snap, t);
+
+      const oldEnter = g.onmouseenter;
+      g.onmouseenter = e => {
+        oldEnter(e);
+        edgeEls.forEach(ed => {
+          if (ed.u === t || ed.v === t) {
+            const myWins = ed.u === t ? ed.wVU : ed.wUV;
+            const myLoss = ed.u === t ? ed.wUV : ed.wVU;
+            ed.line.setAttribute("stroke", myWins > myLoss ? "#10b981" : (myLoss > myWins ? "#ef4444" : "#38bdf8"));
+            ed.line.setAttribute("stroke-opacity", "0.9");
+            ed.line.setAttribute("stroke-width", "2.5");
+          } else {
+            ed.line.setAttribute("stroke-opacity", "0.05");
+          }
+        });
+      };
+      g.onmouseleave = () => { clearHover(); resetEdges(); };
     });
-    group.addEventListener("mousemove", moveTip);
-    group.addEventListener("mouseleave", () => { $("tooltip").style.opacity = 0; });
-  });
+  }
 
-  $("insightInfo").innerHTML = bestJump.team && bestJump.diff >= 2
-    ? `Найбільший стрибок вгору: <b>${bestJump.team} (+${bestJump.diff} поз.)</b>`
-    : "Наведіть курсор на кульку для деталей";
+  addEl("g", { id: "hoverLayer" }, svg);
 
-  const rows = snap.orderPR.slice(0, topN).map(t => {
+  const maxPR = snap.r[snap.orderPR[0]] || 1;
+  $("tbl").innerHTML = visible.map(t => {
     const diff = snap.rankCl[t] - snap.rankPR[t];
-    const diffHtml = diff > 0 ? `<span class="up">↑ +${diff}</span>` : (diff < 0 ? `<span class="dn">↓ ${diff}</span>` : "0");
+    const badge = diff > 0 ? `<span class="up">↑ +${diff}</span>` : (diff < 0 ? `<span class="dn">↓ ${diff}</span>` : "0");
+    const clVal = snap.C[t] > 0 ? "+" + snap.C[t] : snap.C[t];
+    const pct = Math.round((snap.r[t] / maxPR) * 100);
     return `<tr>
       <td><b>${snap.rankPR[t]}</b></td>
-      <td>${snap.allTeams[t]}</td>
-      <td>${(snap.r[t] * 100).toFixed(2)}% <span style="color:var(--muted)">(${snap.r[t].toFixed(4)})</span></td>
-      <td>${snap.C[t] > 0 ? "+" + snap.C[t] : snap.C[t]}</td>
-      <td>#${snap.rankCl[t]}</td>
-      <td>${diffHtml}</td>
+      <td><b>${esc(snap.teams[t])}</b></td>
+      <td><span class="prog"><i style="width:${pct}%"></i></span>${(snap.r[t] * 100).toFixed(2)}%</td>
+      <td>${clVal} <span class="muted">(#${snap.rankCl[t]})</span></td>
+      <td>${badge}</td>
     </tr>`;
   }).join("");
-  $("tableBody").innerHTML = rows;
 }
 
-function moveTip(e) {
-  const tip = $("tooltip");
-  tip.style.left = Math.min(window.innerWidth - 210, e.clientX + 14) + "px";
-  tip.style.top = Math.max(10, e.clientY - 56) + "px";
+// ---------- Керування ----------
+
+function stop() { clearInterval(timer); timer = null; $("playBtn").textContent = "▶ Грати"; }
+
+let dDebounce = null;
+
+function rebuild() {
+  if (!matches.length) return;
+  $("dLbl").textContent = (+$("dSlider").value).toFixed(2);
+  const heavy = matches.length > 1200;
+  const compute = () => {
+    try {
+      snaps = calcHistory(matches, +$("dSlider").value);
+      dayEnds = snaps.map((s, i) => (i === snaps.length - 1 || snaps[i + 1].last.dateStr !== s.last.dateStr) ? i : -1).filter(i => i >= 0);
+      draw();
+    } catch (err) {
+      alert("Помилка обчислень: " + err.message);
+    }
+  };
+  if (heavy) {
+    $("stepLbl").innerHTML = "⏳ Обчислення рейтингу…";
+    setTimeout(compute, 30); // даємо браузеру перемалювати інтерфейс
+  } else {
+    compute();
+  }
 }
 
-function activateTournament(parsedMatches, label) {
-  matches = parsedMatches;
-  const badge = $("datasetName");
-  badge.textContent = `${label} (${matches.length} матчів)`;
-  badge.classList.remove("empty");
-
-  $("emptyState").classList.add("hidden");
-  $("chartSection").classList.remove("hidden");
-  $("rankingTable").classList.remove("hidden");
-
-  $("playBtn").disabled = false;
-  const sl = $("matchSlider");
-  sl.disabled = false;
-  sl.max = matches.length;
-  sl.value = matches.length;
-
-  stopPlay();
+function loadData(list, name) {
+  matches = list;
+  $("badge").textContent = `${name} (${matches.length} матчів)`;
+  $("empty").hidden = true;
+  $("app").hidden = false;
+  $("slider").max = matches.length;
+  $("slider").value = matches.length;
+  stop();
   rebuild();
 }
 
-function stopPlay() {
-  if (timer) { clearInterval(timer); timer = null; }
-  $("playBtn").textContent = "▶ Грати";
+function stepDay(dir) {
+  if (!snaps.length) return;
+  stop();
+  const idx = +$("slider").value - 1;
+  const target = dir > 0 ? dayEnds.find(e => e > idx) : [...dayEnds].reverse().find(e => e < idx);
+  if (dir > 0 && target !== undefined) { $("slider").value = target + 1; draw(); }
+  if (dir < 0) { $("slider").value = target !== undefined ? target + 1 : 1; draw(); }
 }
 
+$("modeBubble").onclick = () => { viewMode = "bubble"; $("modeBubble").classList.add("active"); $("modeGraph").classList.remove("active"); draw(); };
+$("modeGraph").onclick = () => { viewMode = "graph"; $("modeGraph").classList.add("active"); $("modeBubble").classList.remove("active"); draw(); };
+
 $("playBtn").onclick = () => {
-  if (!matches.length) return;
-  if (timer) { stopPlay(); return; }
-  const sl = $("matchSlider");
-  if (+sl.value >= matches.length) sl.value = 1;
+  if (timer) return stop();
+  if (matches.length <= 1) return;
+  if (+$("slider").value >= matches.length) $("slider").value = 1;
   $("playBtn").textContent = "⏸ Пауза";
-  const step = Math.max(1, Math.floor(matches.length / 90));
   timer = setInterval(() => {
-    const next = Math.min(matches.length, +sl.value + step);
-    sl.value = next;
-    render();
-    if (next >= matches.length) stopPlay();
-  }, 60);
+    $("slider").value = +$("slider").value + 1;
+    draw();
+    if (+$("slider").value >= matches.length) stop();
+  }, 150);
 };
 
-$("prevDayBtn").onclick = () => stepDay(-1);
-$("nextDayBtn").onclick = () => stepDay(1);
-
-document.addEventListener("keydown", e => {
-  if (!matches.length) return;
-  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-  if (e.key === "ArrowLeft") { e.preventDefault(); stepDay(-1); }
-  else if (e.key === "ArrowRight") { e.preventDefault(); stepDay(1); }
-});
-
-$("matchSlider").oninput = () => { stopPlay(); render(); };
-$("dSlider").oninput = rebuild;
-$("decayCheck").onchange = rebuild;
-$("topSelect").onchange = render;
+$("prevBtn").onclick = () => stepDay(-1);
+$("nextBtn").onclick = () => stepDay(1);
+$("slider").oninput = () => { stop(); draw(); };
+// дебаунс: не перерахуємо весь історію на кожен піксель руху повзунка
+$("dSlider").oninput = () => {
+  $("dLbl").textContent = (+$("dSlider").value).toFixed(2);
+  clearTimeout(dDebounce);
+  dDebounce = setTimeout(rebuild, 160);
+};
+$("topSel").onchange = draw;
+document.onkeydown = e => {
+  if (matches.length && !["INPUT", "SELECT"].includes(e.target.tagName)) {
+    if (e.key === "ArrowLeft") stepDay(-1);
+    if (e.key === "ArrowRight") stepDay(1);
+  }
+};
 
 $("csvInput").onchange = e => {
   const file = e.target.files[0];
+  e.target.value = "";
   if (!file) return;
   const reader = new FileReader();
   reader.onload = ev => {
-    try {
-      const parsed = parseCSV(ev.target.result);
-      activateTournament(parsed, file.name);
-    } catch (err) {
-      alert("Помилка читання CSV: " + err.message);
-    }
+    try { loadData(parseCSV(ev.target.result), file.name); }
+    catch (err) { alert("Помилка CSV: " + err.message); }
   };
   reader.readAsText(file, "utf-8");
 };
 
-const params = new URLSearchParams(window.location.search);
-if (params.get("cli") === "1" && window.CLI_DATA && Array.isArray(window.CLI_DATA.matches)) {
-  $("dSlider").value = window.CLI_DATA.damping;
-  const opt = Array.from($("topSelect").options).find(o => +o.value === window.CLI_DATA.top);
-  if (opt) $("topSelect").value = opt.value;
-  activateTournament(window.CLI_DATA.matches, window.CLI_DATA.name);
+if (new URLSearchParams(location.search).get("cli") === "1" && window.CLI_DATA && Array.isArray(CLI_DATA.matches) && CLI_DATA.matches.length) {
+  $("dSlider").value = Math.min(0.99, Math.max(0.01, +CLI_DATA.damping || 0.85));
+  const topStr = String(CLI_DATA.top);
+  if (![...$("topSel").options].some(o => o.value === topStr)) {
+    $("topSel").add(new Option(`Топ-${topStr}`, topStr));
+  }
+  $("topSel").value = topStr;
+  loadData(CLI_DATA.matches, CLI_DATA.name);
 }
 </script>
 </body>
