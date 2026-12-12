@@ -21,13 +21,14 @@ import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
 
+from parser import Match, ParseError, load_matches, load_matches_report  # noqa: E402
+from graph import build_graph  # noqa: E402
+from pagerank import calculate_pagerank, calculate_classic_table  # noqa: E402
+from generator import generate_tournament  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from parser import Match, ParseError, load_matches, load_matches_report  # noqa: E402
-from graph import build_graph  # noqa: E402
-from pr import calculate_pagerank, calculate_classic_table  # noqa: E402
-from generator import generate_tournament  # noqa: E402
 
 D = 0.85
 DAY = date(2025, 1, 1)
