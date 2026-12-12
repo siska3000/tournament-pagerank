@@ -13,8 +13,7 @@ import webbrowser
 
 from graph import build_graph
 from parser import ParseError, load_matches
-from pr import calculate_classic_table, calculate_pagerank
-
+from pagerank import calculate_classic_table, calculate_pagerank
 
 # Моя частина
 def parse_args():

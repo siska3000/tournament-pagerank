@@ -505,7 +505,7 @@ $("csvInput").onchange = e => {
   reader.readAsText(file, "utf-8");
 };
 
-if (new URLSearchParams(location.search).get("cli") === "1" && window.CLI_DATA && Array.isArray(CLI_DATA.matches) && CLI_DATA.matches.length) {
+if (window.CLI_DATA && Array.isArray(CLI_DATA.matches) && CLI_DATA.matches.length) {
   $("dSlider").value = CLI_DATA.damping;
   const topStr = String(CLI_DATA.top);
   if (![...$("topSel").options].some(o => o.value === topStr)) {
