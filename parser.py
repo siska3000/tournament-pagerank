@@ -4,7 +4,6 @@
 формату вхідного файлу. Формат описується мапінгом колонок (ColumnMap)
 або одним із готових пресетів.
 """
-from __future__ import annotations
 
 import csv
 import re
