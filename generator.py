@@ -6,8 +6,6 @@
                            нічия з імовірністю draw_prob, різниця голів 1 + геом. розподіл.
 Тільки стандартна бібліотека.
 """
-from __future__ import annotations
-
 import csv
 import math
 import random
