@@ -1,29 +1,24 @@
 """CSV parser.
 
 Returns a list of Match(team1, team2, score1, score2, date) regardless of the file format.
-No custom classes: Match and ColumnMap are plain functions that return simple objects (fields are read the same way: m.team1).
+No custom classes: Match and ColumnMap are namedtuples (fields are read the same way: m.team1).
 """
 
 import csv
 import re
+from collections import namedtuple
 from datetime import date, datetime
-from types import SimpleNamespace
 
+# Match(team1, team2, score1, score2, date) -- an immutable record of one match
+Match = namedtuple("Match", ["team1", "team2", "score1", "score2", "date"])
 
-
-def Match(team1, team2, score1, score2, date):
-    """Builds a match record: an object with the fields team1, team2, score1, score2, date."""
-    return SimpleNamespace(team1=team1, team2=team2, score1=score1, score2=score2, date=date)
-
-
-def ColumnMap(team1, team2, date, score1=None, score2=None, score=None, dayfirst=True):
-    """Builds a column mapping: which CSV column holds what.
-
-    score -- a single column like "4–3" instead of separate score1/score2.
-    """
-    return SimpleNamespace(team1=team1, team2=team2, date=date, score1=score1,
-                           score2=score2, score=score, dayfirst=dayfirst)
-
+# ColumnMap: which CSV column holds what.
+# score -- a single column like "4–3" instead of separate score1/score2.
+ColumnMap = namedtuple(
+    "ColumnMap",
+    ["team1", "team2", "date", "score1", "score2", "score", "dayfirst"],
+    defaults=[None, None, None, True],
+)
 
 PRESETS = {
     "generic": ColumnMap("team1", "team2", "date", "score1", "score2"),
@@ -48,6 +43,13 @@ def normalize_team(name):
 
 
 def parse_date(text):
+    """Parses a date string into a datetime.date.
+
+    Supports dd/mm/YYYY, dd/mm/yy, YYYY-mm-dd and dd.mm.YYYY.
+    A season such as "1955–56" or "1999–2000" becomes 31 May of its end year,
+    and a bare year such as "1999" becomes 1 January of that year.
+    Raises ParseError for anything else.
+    """
     text = text.strip()
     for fmt in _DATE_FORMATS:
         try:
@@ -64,7 +66,10 @@ def parse_date(text):
 
 
 def parse_score(text):
-    """'4–3', '4-3', '1–1 (a.e.t.)' -> (4, 3). The first pair of numbers is used."""
+    """'4–3', '4-3', '1–1 (a.e.t.)' -> (4, 3). The first pair of numbers is used.
+
+    Raises ParseError if the text contains no "number–number" pair.
+    """
     m = re.search(r"(\d+)\s*[–—-]\s*(\d+)", text)
     if not m:
         raise ParseError(f"невідомий формат рахунку: {text!r}")
@@ -72,6 +77,7 @@ def parse_score(text):
 
 
 def _clean_header(h):
+    """Removes BOM and soft hyphens from a CSV header name and trims it."""
     return h.replace("﻿", "").replace("­", "").strip()
 
 
@@ -89,7 +95,12 @@ def load_matches(path, columns="generic", strict=False):
 
 
 def load_matches_report(path, columns="generic"):
-    """Same as load_matches, but also returns the list of row errors."""
+    """Same as load_matches, but also returns the list of row errors.
+
+    Returns (matches, errors): matches sorted by date, and one message
+    per skipped row in the form "рядок <line number>: <reason>".
+    Raises ParseError if the file is empty or a required column is missing.
+    """
     cmap = PRESETS[columns] if isinstance(columns, str) else columns
     matches = []
     errors = []
@@ -136,4 +147,5 @@ def load_matches_report(path, columns="generic"):
 
 
 def teams_of(matches):
+    """Returns the sorted list of unique team names found in the matches."""
     return sorted({t for m in matches for t in (m.team1, m.team2)})
