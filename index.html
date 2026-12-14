@@ -230,7 +230,12 @@ function calcHistory(list, rawD) {
   const n = teams.length;
   const idx = Object.fromEntries(teams.map((t, i) => [t, i]));
 
-  return list.map((_, k) => {
+  const step = Math.max(1, Math.ceil(list.length / 450));
+  const checkpoints = [];
+  for (let k = step - 1; k < list.length - 1; k += step) checkpoints.push(k);
+  checkpoints.push(list.length - 1);
+
+  return checkpoints.map(k => {
     const latestMs = list[k].dateMs;
     const W = new Float64Array(n * n);
     const P = new Float64Array(n), L = new Float64Array(n), C = new Int32Array(n);
@@ -273,13 +278,13 @@ function calcHistory(list, rawD) {
     const rankPR = new Int32Array(n), rankCl = new Int32Array(n);
     orderPR.forEach((t, pos) => rankPR[t] = pos + 1);
     orderCl.forEach((t, pos) => rankCl[t] = pos + 1);
-    return { teams, n, W, r, C, orderPR, rankPR, rankCl, last: list[k] };
+    return { teams, n, W, r, C, orderPR, rankPR, rankCl, last: list[k], gameNum: k + 1 };
   });
 }
 
 function calcKendallTau(snap) {
   const n = snap.n;
-  if (n < 2 || n > 300) return null;
+  if (n < 2 || n > 400) return null;
   let c = 0, d = 0;
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
@@ -337,7 +342,7 @@ function draw() {
   const tau = calcKendallTau(snap);
   const tauHtml = tau !== null ? `<span title="Кореляція Кендала τ (PageRank проти класики)">τ = <b>${tau.toFixed(2)}</b></span>` : "";
 
-  $("stepLbl").textContent = `День ${day}/${dayEnds.length} • Гра ${idx + 1}/${snaps.length}`;
+  $("stepLbl").textContent = `День ${day}/${dayEnds.length} • Гра ${snap.gameNum}/${matches.length}`;
   $("prevBtn").disabled = idx <= 0;
   $("nextBtn").disabled = idx >= snaps.length - 1;
   $("playBtn").disabled = snaps.length <= 1;
@@ -501,6 +506,8 @@ function applyRebuild() {
   xBoundsCache.key = "";
   snaps = calcHistory(matches, +$("dSlider").value);
   dayEnds = snaps.map((s, i) => (i === snaps.length - 1 || snaps[i + 1].last.dateStr !== s.last.dateStr) ? i : -1).filter(i => i >= 0);
+  $("slider").max = snaps.length;
+  if (+$("slider").value > snaps.length) $("slider").value = snaps.length;
   draw();
 }
 
@@ -525,10 +532,13 @@ function loadData(list, name) {
   $("badge").textContent = `${name} (${matches.length} матчів)`;
   $("empty").hidden = true;
   $("app").hidden = false;
-  $("slider").max = matches.length;
-  $("slider").value = matches.length;
   stop();
-  rebuild();
+  xBoundsCache.key = "";
+  snaps = calcHistory(matches, +$("dSlider").value);
+  dayEnds = snaps.map((s, i) => (i === snaps.length - 1 || snaps[i + 1].last.dateStr !== s.last.dateStr) ? i : -1).filter(i => i >= 0);
+  $("slider").max = snaps.length;
+  $("slider").value = snaps.length;
+  draw();
 }
 
 function stepDay(dir) {
@@ -545,13 +555,13 @@ $("modeGraph").onclick = () => { viewMode = "graph"; $("modeGraph").classList.ad
 
 $("playBtn").onclick = () => {
   if (timer) return stop();
-  if (matches.length <= 1) return;
-  if (+$("slider").value >= matches.length) $("slider").value = 1;
+  if (snaps.length <= 1) return;
+  if (+$("slider").value >= snaps.length) $("slider").value = 1;
   $("playBtn").textContent = "⏸ Пауза";
   timer = setInterval(() => {
     $("slider").value = +$("slider").value + 1;
     draw();
-    if (+$("slider").value >= matches.length) stop();
+    if (+$("slider").value >= snaps.length) stop();
   }, 150);
 };
 
@@ -583,7 +593,7 @@ $("csvInput").onchange = e => {
   reader.readAsText(file, "utf-8");
 };
 
-if (new URLSearchParams(location.search).get("cli") === "1" && window.CLI_DATA && Array.isArray(CLI_DATA.matches) && CLI_DATA.matches.length) {
+if (window.CLI_DATA && Array.isArray(CLI_DATA.matches) && CLI_DATA.matches.length) {
   $("dSlider").value = Math.min(0.99, Math.max(0.01, CLI_DATA.damping));
   const topStr = String(CLI_DATA.top);
   if (![...$("topSel").options].some(o => o.value === topStr)) {
