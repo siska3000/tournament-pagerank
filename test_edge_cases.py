@@ -744,9 +744,8 @@ class CLI(TmpDirMixin, unittest.TestCase):
         self.assertEqual(res.returncode, 0)
         self.assertNotIn("Traceback", res.stderr)
 
-    @unittest.expectedFailure
     def test_not_utf8_file(self):
-        """ВІДОМА ПРОБЛЕМА: CSV збережений у Windows-1251 (так часто робить Excel)?
+        """CSV збережений у Windows-1251 (так часто робить Excel)?
 
         Зараз програма падає з UnicodeDecodeError (traceback). Треба ловити
         UnicodeDecodeError у cli.py і писати зрозуміле повідомлення.
@@ -772,12 +771,12 @@ class WebUIMatchesPython(unittest.TestCase):
     def test_js_equals_python(self):
         """Бульбашки в index.html рахуються тим самим алгоритмом, що й CLI?
 
-        Так. Беремо функцію computeSnapshots з index.html, запускаємо в Node
-        на Ла Лізі і порівнюємо останній знімок з pr.py — різниця ~1e-16.
+        Так. Беремо функцію calcHistory з index.html, запускаємо в Node
+        на Ла Лізі і порівнюємо останній знімок з pagerank.py — різниця ~1e-16.
         """
         with open(os.path.join(HERE, "index.html"), encoding="utf-8") as f:
             html = f.read()
-        start = html.index("function computeSnapshots(")
+        start = html.index("function calcHistory(")
         end = html.index("\nfunction ", start + 1)
         ms = load_matches(SP1, "football-data")
         data = [{"team1": x.team1, "team2": x.team2, "score1": x.score1, "score2": x.score2,
@@ -785,15 +784,16 @@ class WebUIMatchesPython(unittest.TestCase):
                                                 tzinfo=timezone.utc).timestamp() * 1000)}
                 for x in ms]
         js = html[start:end] + """
-const inp = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const snaps = computeSnapshots(inp.matches, inp.d, true);
-const last = snaps[snaps.length - 1];
-const out = {};
-last.allTeams.forEach((t, i) => out[t] = last.r[i]);
-console.log(JSON.stringify(out));
-"""
+    const inp = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+    const hist = calcHistory(inp.matches, inp.d);
+    const last = hist[hist.length - 1];
+    const out = {};
+    last.teams.forEach((t, i) => out[t] = last.r[i]);
+    console.log(JSON.stringify(out));
+    """
         res = subprocess.run(["node", "-e", js], input=json.dumps({"matches": data, "d": D}),
                              capture_output=True, text=True, timeout=120)
+        self.assertEqual(res.returncode, 0, "Node впав:\n" + res.stderr)
         js_r = json.loads(res.stdout)
         py_r = rank(ms)
         self.assertEqual(set(js_r), set(py_r))
